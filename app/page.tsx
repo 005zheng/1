@@ -17,6 +17,9 @@ import {
 
 type Tone = "polite" | "sharp" | "humor";
 type WorkMode = "chat" | "image";
+type ThemeMode = "dark" | "light";
+
+const THEME_STORAGE_KEY = "zhenfeng-theme-mode";
 
 const toneOptions: { id: Tone; label: string }[] = [
   { id: "polite", label: "礼貌反击" },
@@ -26,6 +29,7 @@ const toneOptions: { id: Tone; label: string }[] = [
 
 export default function Home() {
   const [mode, setMode] = useState<WorkMode>("chat");
+  const [theme, setTheme] = useState<ThemeMode>("dark");
 
   const [input, setInput] = useState("");
   const [tone, setTone] = useState<Tone>("polite");
@@ -54,6 +58,24 @@ export default function Home() {
   const [optimizedImagePrompt, setOptimizedImagePrompt] = useState("");
   const [promptOptimizerModel, setPromptOptimizerModel] = useState("");
   const [imageWarning, setImageWarning] = useState("");
+
+  useEffect(() => {
+    const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (savedTheme === "light" || savedTheme === "dark") {
+      setTheme(savedTheme);
+      return;
+    }
+
+    const prefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
+    if (prefersLight) {
+      setTheme("light");
+    }
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", theme);
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  }, [theme]);
 
   useEffect(() => {
     let active = true;
@@ -200,8 +222,7 @@ export default function Home() {
         body: JSON.stringify({ input: message, tone, model: selectedChatModel }),
       });
 
-      const data: { reply?: string; model?: string; error?: string } =
-        await response.json();
+      const data: { reply?: string; model?: string; error?: string } = await response.json();
 
       if (!response.ok) {
         throw new Error(data.error ?? "生成失败，请稍后再试。");
@@ -289,10 +310,16 @@ export default function Home() {
     }
   };
 
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
+
   const modeDescription =
     mode === "chat"
       ? "输入冲突场景，快速生成更有分寸的高质量回应。"
       : "输入画面关键词，先优化提示词再生成高质感图片。";
+
+  const themeActionText = theme === "dark" ? "切换浅色科技" : "切换深色赛博";
 
   return (
     <main className="arena">
@@ -310,16 +337,31 @@ export default function Home() {
             <p className="guideText">使用引导：先选模式，再输入内容，最后点击生成。</p>
           </div>
           <div className="modeBox">
-            <label htmlFor="mode-select">工作模式</label>
-            <select
-              id="mode-select"
-              className="select"
-              value={mode}
-              onChange={(event) => setMode(event.target.value as WorkMode)}
-            >
-              <option value="chat">对话助手</option>
-              <option value="image">文生图</option>
-            </select>
+            <div>
+              <label htmlFor="mode-select">工作模式</label>
+              <select
+                id="mode-select"
+                className="select"
+                value={mode}
+                onChange={(event) => setMode(event.target.value as WorkMode)}
+              >
+                <option value="chat">对话助手</option>
+                <option value="image">文生图</option>
+              </select>
+            </div>
+
+            <div className="themeSwitch">
+              <label htmlFor="theme-toggle">界面主题</label>
+              <button
+                id="theme-toggle"
+                type="button"
+                className="themeBtn"
+                onClick={toggleTheme}
+                aria-label={themeActionText}
+              >
+                {themeActionText}
+              </button>
+            </div>
           </div>
         </header>
 
@@ -327,7 +369,7 @@ export default function Home() {
           <section className="workspace workspaceChat">
             <div className="panel panelFill">
               <label className="label" htmlFor="chat-input">
-                对方说了什么
+                对方说了什么？
               </label>
               <textarea
                 id="chat-input"
